@@ -1,0 +1,104 @@
+{
+  "entities": {
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial transaction extracted or manual",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "taxId": { "type": "string" },
+        "merchantName": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/entities/TransactionItem" }
+        },
+        "total": { "type": "number" },
+        "tax": { "type": "number" },
+        "category": { "type": "string" },
+        "subCategory": { "type": "string" },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "status": { "type": "string", "enum": ["paid", "pending"] },
+        "paymentDate": { "type": "string", "format": "date" },
+        "reminder": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["upload", "manual", "ocr"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "merchantName", "total", "category"]
+    },
+    "TransactionItem": {
+      "title": "TransactionItem",
+      "description": "Individual item in a transaction",
+      "type": "object",
+      "properties": {
+        "description": { "type": "string" },
+        "quantity": { "type": "number" },
+        "price": { "type": "number" }
+      }
+    },
+    "FinancialMetrics": {
+      "title": "FinancialMetrics",
+      "description": "Consolidated financial state",
+      "type": "object",
+      "properties": {
+        "cashFlow": { "type": "number" },
+        "balance": { "type": "number" },
+        "savingsCushion": {
+          "type": "object",
+          "properties": {
+            "current": { "type": "number" },
+            "goal": { "type": "number" }
+          }
+        },
+        "capital": {
+          "type": "object",
+          "properties": {
+            "savings": { "type": "number" },
+            "investments": { "type": "number" },
+            "cash": { "type": "number" },
+            "total": { "type": "number" }
+          }
+        },
+        "monthlySavings": { "type": "number" }
+      }
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User preferences and custom categories",
+      "type": "object",
+      "properties": {
+        "preferredCurrency": { "type": "string", "enum": ["CLP", "USD"] },
+        "isDarkMode": { "type": "boolean" },
+        "language": { "type": "string", "enum": ["es", "en"] },
+        "geminiApiKey": { "type": "string" },
+        "manualMetrics": { "type": "object" },
+        "customCategories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "type": { "type": "string", "enum": ["income", "expense"] },
+              "subCategories": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}/config/settings": {
+      "schema": "UserSettings",
+      "description": "User's application settings"
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "User's financial transactions"
+    },
+    "/users/{userId}/metrics/current": {
+      "schema": "FinancialMetrics",
+      "description": "User's current financial metrics"
+    }
+  }
+}

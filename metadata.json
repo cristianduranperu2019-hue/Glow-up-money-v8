@@ -1,0 +1,8 @@
+{
+  "name": "GLOW UP MONEY",
+  "description": "Gestión financiera avanzada impulsada por Glow Up Intelligence para el taller técnico y vida personal de Cristian Duran.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": []
+}

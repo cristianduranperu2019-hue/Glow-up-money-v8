@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Phase 4: Entity Validation
+    function isValidTransaction(data) {
+      return data.userId == request.auth.uid &&
+             data.date is string &&
+             data.merchantName is string && data.merchantName.size() <= 500 &&
+             data.total is number &&
+             data.category is string &&
+             data.type in ['income', 'expense'] &&
+             data.nature in ['fixed', 'variable'] &&
+             data.currency in ['CLP', 'USD'] &&
+             data.status in ['paid', 'pending'] &&
+             data.source in ['upload', 'manual', 'ocr', 'text'] &&
+             // Optional fields types if present
+             (!('subCategory' in data) || data.subCategory is string) &&
+             (!('paymentDate' in data) || data.paymentDate is string) &&
+             (!('reminder' in data) || data.reminder is bool) &&
+             (!('tax' in data) || data.tax is number) &&
+             (!('items' in data) || data.items is list) &&
+             data.keys().hasAll(['userId', 'date', 'merchantName', 'total', 'category', 'type', 'nature', 'currency', 'status', 'source', 'createdAt']) &&
+             data.keys().size() <= 25;
+    }
+
+    function isValidUserSettings(data) {
+      return data.preferredCurrency in ['CLP', 'USD'] &&
+             data.isDarkMode is bool &&
+             data.language in ['es', 'en'] &&
+             (!('customCategories' in data) || data.customCategories is list) &&
+             (!('monthlyBudget' in data) || data.monthlyBudget is number) &&
+             (!('geminiApiKey' in data) || data.geminiApiKey is string) &&
+             (!('uiStyle' in data) || data.uiStyle is string) &&
+             data.keys().hasAll(['preferredCurrency', 'isDarkMode', 'language']);
+    }
+
+    function isValidMetrics(data) {
+      return data.cashFlow is number &&
+             data.balance is number &&
+             data.keys().hasAll(['cashFlow', 'balance']);
+    }
+
+    // Collections
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+
+      match /config/settings {
+        allow read: if isOwner(userId);
+        allow write: if isOwner(userId) && isValidUserSettings(incoming());
+      }
+
+      match /transactions/{transactionId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        
+        allow create: if isOwner(userId) && 
+                        isValidId(transactionId) && 
+                        isValidTransaction(incoming()) &&
+                        incoming().createdAt == request.time;
+
+        allow update: if isOwner(userId) && 
+                        isValidId(transactionId) &&
+                        isValidTransaction(incoming()) &&
+                        incoming().userId == existing().userId &&
+                        incoming().createdAt == existing().createdAt &&
+                        (incoming().updatedAt == request.time) && 
+                        (
+                          // Action: General Update
+                          incoming().diff(existing()).affectedKeys().hasOnly(['date', 'merchantName', 'items', 'total', 'tax', 'category', 'subCategory', 'type', 'nature', 'currency', 'status', 'paymentDate', 'reminder', 'source', 'rawContent', 'taxId', 'updatedAt'])
+                        );
+        
+        allow delete: if isOwner(userId);
+      }
+
+      match /metrics/{metricId} {
+        allow read: if isOwner(userId);
+        allow write: if isOwner(userId) && isValidMetrics(incoming());
+      }
+    }
+  }
+}
